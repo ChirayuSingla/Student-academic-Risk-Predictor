@@ -1,6 +1,10 @@
 # Retrospective Student Academic Risk Classification Using Interpretable Machine Learning
 
-Research manuscript and reproducible Python project by **Chirayu Singla, Yuvraj Singh, and Rajay Vedaraj I S**. Department of Computer Science and Engineering, Vellore Institute of Technology, Vellore, Tamil Nadu, India.
+Can a model identify final mathematics failures without using any grade columns? This study revisits that question using 395 records from the UCI Student Performance dataset. On the 79-student held-out split, logistic regression and the decision tree each found 18 of 26 failures. The models flagged 36 and 40 students respectively. The study uses historical data and does not establish how the models would perform in an early-intervention program.
+
+[Results](#verified-results-and-baseline-comparison) · [Run the Streamlit demo](#reproduce-on-windows-python-31210) · [Reproduce the research](#reproduce-the-publication-analysis) · [Manuscript PDF](publication/Final_IEEE_Access_Manuscript.pdf)
+
+Chirayu Singla, Yuvraj Singh, and Rajay Vedaraj I S, Department of Computer Science and Engineering, Vellore Institute of Technology, Vellore, Tamil Nadu, India.
 
 ## Research overview and objectives
 
@@ -57,9 +61,24 @@ The cohort is small and historical, with two schools, only 26 failing test stude
 
 ## Reproduce on Windows Python 3.12.10
 
-From the repository root, create a fresh environment with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1`. The setup script requires an installed Python 3.12 x64; an excluded local runtime is not needed by a fresh clone. Dependencies and the 52-package lock preserve the model environment. Do not copy an existing virtual environment between machines.
+Install 64-bit Python 3.12.10 and run from the repository root. The setup script creates a fresh `.venv` using the 52-package lock.
 
-Run `.venv/Scripts/python.exe -m pip check`, `.venv/Scripts/python.exe -m src.doctor`, `.venv/Scripts/python.exe -m src.verify`, and `.venv/Scripts/python.exe -m pytest -q --basetemp .diagnostics/pytest-fresh`. Then run `.venv/Scripts/python.exe scripts/smoke_streamlit.py` and `.venv/Scripts/python.exe -m streamlit run app.py`.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+To check the Python environment, original artifacts, and app behavior, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m src.doctor
+.\.venv\Scripts\python.exe -m src.verify
+.\.venv\Scripts\python.exe -m pytest -q --basetemp .diagnostics/pytest-fresh
+.\.venv\Scripts\python.exe scripts/smoke_streamlit.py
+```
+
+### Reproduce the publication analysis
 
 To reproduce every publication extension without replacing saved evidence, set `$env:RISK_PUBLICATION_OUTPUT = Join-Path (Get-Location) '.diagnostics/publication-reproduction-20261102'` in PowerShell and run `.venv/Scripts/python.exe publication/source/run_experiments.py`. This executes original tuning, four model families, ten outer folds, retuned ablations, calibration ensembles and 2,000 paired stratified bootstrap samples; allow several minutes. Then run `.venv/Scripts/python.exe publication/source/audit_final.py`. Its fresh-run comparison covers scientific CSV columns and excludes nondeterministic search timings.
 
