@@ -6,9 +6,17 @@ Can a model identify final mathematics failures without using any grade columns?
 
 Chirayu Singla, Yuvraj Singh, and Rajay Vedaraj I S, Department of Computer Science and Engineering, Vellore Institute of Technology, Vellore, Tamil Nadu, India.
 
-## What a flag costs
+## How many profiles would an educator review?
 
-Both fitted classifiers caught 18 of the 26 failures on the same 79 test rows. Logistic regression flagged 36 profiles and the tree flagged 40. Flagging all 79 caught eight more failures and earned the highest F2. A useful review of this experiment needs both the number of missed students and the number of profiles an educator would have to review.
+At the fixed 0.5 cutoff, logistic regression required four fewer reviews than the tree for the same number of detected failures. Both missed eight students. The table shows why a team choosing a screening rule would need to specify its review capacity alongside its recall target.
+
+| Rule | Profiles flagged | False alarms | Failures missed | F2 |
+| --- | ---: | ---: | ---: | ---: |
+| Logistic regression | 36 | 18 | 8 | 0.643 |
+| Decision tree | 40 | 22 | 8 | 0.625 |
+| Flag everyone | 79 | 53 | 0 | 0.710 |
+
+The training folds selected the tree before the held-out evaluation. The paired bootstrap interval for the held-out F2 difference between logistic regression and the tree spans zero (−0.114 to 0.142). [Held-out counts](publication/results/heldout_metrics.csv) · [Paired intervals](publication/results/paired_differences.csv)
 
 The [working demo](#research-prototype) shows the decision path for a fictional profile. The [engineering audit](docs/ENGINEERING_REVIEW.md) explains how a training run reaches the app.
 
@@ -146,7 +154,7 @@ Open [01_explore_results.ipynb](notebooks/01_explore_results.ipynb) in an enviro
 
 ### Reproduce the publication analysis
 
-The [full replay](docs/PUBLICATION_REPLAY.md) matched all 16 scientific CSVs and all 12 models' probabilities on 395 records. The [comparison report](docs/publication-replay.json) lists each file, the excluded timing fields and the checks behind those results.
+The fresh replay compared 38 result files. All 16 CSVs matched exactly on scientific values, including 6,320 outer-validation predictions. All 12 models produced identical probabilities on all 395 records. Seven files differed in timing, environment or serialization details. The audit also reconstructed all seven manuscript tables. [Investigation and figure checks](docs/PUBLICATION_REPLAY.md) · [Per-file results](docs/publication-replay.json)
 
 Run these commands in PowerShell from the project root. Each run needs a new directory. The runner refuses to reuse an existing one, including the supplied publication folder.
 
@@ -154,9 +162,14 @@ Run these commands in PowerShell from the project root. Each run needs a new dir
 $python = ".venv/Scripts/python.exe"
 $env:RISK_PUBLICATION_OUTPUT = Join-Path (Get-Location) (".diagnostics/publication-" + [guid]::NewGuid())
 & $python publication/source/run_experiments.py
+if ($LASTEXITCODE) { throw "Experiment failed. Inspect the run directory before retrying." }
 & $python publication/source/verify_outputs.py
+if ($LASTEXITCODE) { throw "Scientific checks failed." }
 & $python publication/source/audit_final.py
+if ($LASTEXITCODE) { throw "Comparison failed. Inspect the difference above." }
 & $python publication/source/make_figures.py
+if ($LASTEXITCODE) { throw "Figure export failed." }
+Get-Content (Join-Path $env:RISK_PUBLICATION_OUTPUT 'experiment_verification.json') -Raw
 ```
 
 The runner refits the original searches, four model families, ten outer folds, retuned ablations and calibration ensembles. It computes 2,000 paired stratified bootstrap resamples. The audit compares scientific tables, JSON records and fitted model predictions against the archive. Read `experiment_verification.json` in the new directory for per-file results. Seven plots are exported there under `figures/`.
