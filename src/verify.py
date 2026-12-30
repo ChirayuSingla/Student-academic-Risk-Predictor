@@ -1,7 +1,7 @@
 """Audit saved artifacts and recompute all held-out metrics without tuning on test."""
 import argparse
-import json
 import warnings
+from pathlib import Path
 from importlib.metadata import version
 
 import numpy as np
@@ -10,8 +10,8 @@ from sklearn.base import clone
 from sklearn.dummy import DummyClassifier
 from sklearn.model_selection import StratifiedKFold
 
-from .config import CATEGORICAL, DATA_PATH, EXCLUDED, FEATURES, NUMERIC, ROOT, SEED
-from .artifacts import load_artifacts
+from .config import CATEGORICAL, DATA_PATH, EXCLUDED, FEATURES, NUMERIC, ROOT, SEED, THRESHOLD
+from .artifacts import load_artifacts, read_metrics
 from .data import load_data, split_data
 from .evaluation import evaluate_predictions, positive_probability
 from .explainability import logistic_local_explanation, tree_local_explanation
@@ -34,9 +34,12 @@ def compare_nested(actual, expected, path="metrics"):
         assert actual == expected, path
 
 
-def verify(artifact_root=ROOT, strict_source=False):
+def verify(artifact_root=ROOT, strict_source=False, report_path=None):
+    if not __debug__:
+        raise RuntimeError("Run verification without Python optimization (-O or PYTHONOPTIMIZE).")
     models, metadata = load_artifacts(artifact_root)
-    stored_metrics = json.loads((artifact_root / "results" / "metrics.json").read_text(encoding="utf-8"))
+    assert metadata["threshold"] == THRESHOLD, "Threshold differs from the experiment protocol"
+    stored_metrics = read_metrics(artifact_root, metadata)
     frame, X, y = load_data()
     X_train, X_test, y_train, y_test = split_data(X, y)
     checks = {}
@@ -54,7 +57,7 @@ def verify(artifact_root=ROOT, strict_source=False):
     checks["reproduced_stratified_split_and_partition_isolation"] = True
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
     validation_ids = []
-    for record, (fit, validation) in zip(metadata["cv_folds"], cv.split(X_train, y_train)):
+    for record, (fit, validation) in zip(metadata["cv_folds"], cv.split(X_train, y_train), strict=True):
         assert record["fit_row_ids"] == X_train.iloc[fit].index.tolist()
         assert record["validation_row_ids"] == X_train.iloc[validation].index.tolist()
         fit_set, validation_set = set(record["fit_row_ids"]), set(record["validation_row_ids"])
@@ -65,18 +68,23 @@ def verify(artifact_root=ROOT, strict_source=False):
         validation_ids.extend(record["validation_row_ids"])
     assert sorted(validation_ids) == sorted(train_ids)
     checks["five_training_only_stratified_folds"] = True
+    for name in NUMERIC:
+        assert metadata["training_numeric_ranges"][name] == [X_train[name].min(), X_train[name].max()], name
+    for name in CATEGORICAL:
+        assert metadata["training_categories"][name] == sorted(X_train[name].unique()), name
+    checks["inference_support_matches_training_rows"] = True
     source_changes = []
     for relative, digest in metadata["source_sha256"].items():
         current = ROOT / relative
+        archived = artifact_root / "models" / "training-source" / relative
+        assert archived.is_file() and sha256(archived) == digest, f"Training source unavailable or altered: {relative}"
         if not current.exists() or sha256(current) != digest:
             source_changes.append(relative)
-            archived = artifact_root / "models" / "training-source" / relative
-            assert archived.exists() and sha256(archived) == digest, f"Training source unavailable or altered: {relative}"
     if strict_source:
         assert not source_changes, f"Current source changed after training: {source_changes}"
     if source_changes:
-        warnings.warn("Current source differs from the original training run; authenticated training sources "
-                      "are preserved in models/training-source. See verification.json for changed files.", stacklevel=2)
+        warnings.warn("Current source differs from the original training run; hash-checked training sources "
+                      "are preserved in models/training-source.", stacklevel=2)
     checks["training_source_provenance_verified"] = True
     for package, expected in metadata["environment"]["packages"].items():
         assert version(package) == expected, f"Package version mismatch: {package}"
@@ -114,8 +122,13 @@ def verify(artifact_root=ROOT, strict_source=False):
         else:
             assert model.named_steps["classifier"].tree_.n_node_samples[0] == len(X_train)
             for row_id in X_test.index:
-                path_rows, samples = tree_local_explanation(model, X_test.loc[[row_id]])
-                assert samples > 0
+                student = X_test.loc[[row_id]]
+                path_rows, samples = tree_local_explanation(model, student)
+                vector = preprocess.transform(student)
+                classifier = model.named_steps["classifier"]
+                leaf = classifier.apply(vector)[0]
+                assert samples == classifier.tree_.n_node_samples[leaf]
+                assert len(path_rows) == classifier.decision_path(vector).nnz - 1
         probability = positive_probability(model, X_test)
         actual_metrics, prediction = evaluate_predictions(y_test, probability, metadata["threshold"])
         compare_nested(actual_metrics, stored_metrics[name], name)
@@ -154,15 +167,20 @@ def verify(artifact_root=ROOT, strict_source=False):
             with Image.open(path) as image:
                 image.verify()
     checks["all_required_figures_present_and_images_valid"] = True
-    write_json(artifact_root / "results" / "verification.json", {
+    report = {
         "status": "passed", "run_id": metadata["run_id"], "checks": checks,
         "current_source_matches_training": not source_changes, "changed_source_files": source_changes,
-        "note": "Checks recompute test predictions/metrics without refitting models; fold preprocessing is replayed on training rows only."})
+        "note": "Checks recompute test predictions/metrics without refitting models; fold preprocessing is replayed on training rows only."}
+    if report_path is not None:
+        write_json(report_path, report)
     print(f"Verification passed: {len(checks)} audit groups.", flush=True)
     return checks
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--artifact-root", type=Path, default=ROOT, help="Directory containing models/ and results/.")
+    parser.add_argument("--report", type=Path, help="Optional JSON report destination.")
     parser.add_argument("--strict-source", action="store_true", help="Also require current source to match the historical training run.")
-    verify(strict_source=parser.parse_args().strict_source)
+    args = parser.parse_args()
+    verify(args.artifact_root, args.strict_source, args.report)

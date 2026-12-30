@@ -76,7 +76,8 @@ def test_streamlit_real_student_prediction_and_explanation(name):
     assert app.metric[1].value == f"{probability:.1%}"
     assert app.session_state["result"]["student_name"] == "Aarav Sharma"
     assert "student_name" not in app.session_state["result"]["values"]
-    assert any(text.value == "Student: Aarav Sharma" for text in app.text)
+    assert any(text.value == "Profile: Aarav Sharma" for text in app.text)
+    assert app.dataframe[-1].value["Flagged"].tolist() == [36, 40, 0, 79]
     assert not set(EXCLUDED) & rendered_features
     assert set(FEATURES).issubset(rendered_features)
     assert any("uncalibrated" in caption.value for caption in app.caption)
@@ -105,7 +106,7 @@ def test_guided_form_validation_and_back_preserves_entries():
     app.button(key="continue").click().run()
     assert app.session_state["step"] == 0
     assert app.error and "Complete these fields" in app.error[0].value
-    assert "Student name" in app.error[0].value
+    assert "Profile label" not in app.error[0].value
     app.text_input(key="student_name_input").set_value("  Meera Singh  ")
     for feature in STEPS[0][3]:
         if feature == "school":
@@ -132,7 +133,6 @@ def test_start_new_assessment_clears_student_profile():
     _, X, _ = load_data()
     row = X.iloc[0]
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-    app.text_input(key="student_name_input").set_value("Riya Patel")
     for step, (_, _, _, features) in enumerate(STEPS):
         for feature in features:
             if feature == "school":
@@ -148,6 +148,8 @@ def test_start_new_assessment_clears_student_profile():
             assert "Review your entries" in app.error[0].value
             app.checkbox(key="review_confirmed").check()
         app.button(key="continue").click().run()
+    assert app.session_state["page"] == "result"
+    assert app.session_state["result"]["student_name"] == ""
     app.button(key="new_profile").click().run()
     assert not app.exception
     assert app.session_state["result"] is None

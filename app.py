@@ -1,11 +1,13 @@
 """Guided Streamlit assessment using the saved, grade-free research models."""
+import os
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
-from src.artifacts import artifact_signature, load_artifacts as read_artifacts
-from src.config import FEATURES, NUMERIC, ROOT
-from src.data import validate_inputs
-from src.evaluation import positive_probability
+from src.artifacts import artifact_signature, load_artifacts as read_artifacts, read_metrics
+from src.config import FEATURES, ROOT
+from src.inference import estimate
 from src.explainability import logistic_local_explanation, tree_local_explanation
 from src.ui import LABELS, STEPS, context_card, field, friendly_tree_feature, header, review_table, school_code, stepper, styles
 
@@ -14,8 +16,8 @@ styles()
 
 
 @st.cache_resource
-def load_artifacts(signature):
-    return read_artifacts()
+def load_artifacts(root, signature):
+    return read_artifacts(root)
 
 
 def initialize_profile():
@@ -34,21 +36,6 @@ def edit_profile():
     st.session_state["step"] = 0
     st.session_state.pop("review_confirmed", None)
     st.session_state["form_error"] = None
-
-
-def estimate(values, model_name, models, metadata):
-    student = validate_inputs(pd.DataFrame([values], columns=FEATURES))
-    unsupported = []
-    for name, value in values.items():
-        if name in NUMERIC:
-            lower, upper = metadata["training_numeric_ranges"][name]
-            if value < lower or value > upper:
-                unsupported.append(LABELS[name])
-        elif value not in metadata["training_categories"][name]:
-            unsupported.append(LABELS[name])
-    probability = float(positive_probability(models[model_name], student)[0])
-    return {"values": values.copy(), "model": model_name, "probability": probability,
-            "unsupported": unsupported, "run_id": metadata["run_id"]}
 
 
 def submit_step(backwards, names, models, metadata):
@@ -73,14 +60,10 @@ def submit_step(backwards, names, models, metadata):
         st.session_state["form_error"] = school_error
         return
     missing = [LABELS[name] for name in names if values[name] is None]
-    if st.session_state["step"] == 0 and not st.session_state["student_name"]:
-        missing.insert(0, "Student name")
     if missing:
         st.session_state["form_error"] = "Complete these fields to continue: " + ", ".join(missing) + "."
-    elif st.session_state["step"] < 3:
+    elif st.session_state["step"] < len(STEPS) - 1:
         st.session_state["step"] += 1
-    elif not st.session_state.get("student_name"):
-        st.session_state["form_error"] = "Enter the student's name in Student & school before requesting an estimate."
     elif not st.session_state.get("review_confirmed", False):
         st.session_state["form_error"] = "Review your entries and check the confirmation before requesting an estimate."
     else:
@@ -104,13 +87,12 @@ def render_profile(models, metadata):
         with main:
             _, title, description, names = STEPS[step]
             with st.form(f"profile_step_{step}", border=True):
-                st.caption(f"STEP {step+1} OF 4")
                 st.header(title)
-                st.caption(description + " All fields are required.")
+                st.caption(description)
                 if step == 0:
-                    st.text_input("Student name", value=st.session_state.get("student_name", ""),
+                    st.text_input("Profile label (optional)", value=st.session_state.get("student_name", ""),
                                   key="student_name_input", max_chars=100,
-                                  placeholder="Enter the student's full name")
+                                  placeholder="e.g. Practice profile A")
                 if step == 2:
                     st.info("Attendance note: UCI records total absences. Its early-cutoff availability has not been established.")
                 for start in range(0, len(names), 2):
@@ -118,7 +100,7 @@ def render_profile(models, metadata):
                     for column, name in zip(columns, names[start:start+2]):
                         with column:
                             field(name, saved[name])
-                if step == 3:
+                if step == len(STEPS) - 1:
                     st.divider()
                     with st.expander("Review your earlier entries"):
                         st.dataframe(review_table(saved, st.session_state.get("student_name")), hide_index=True, width="stretch")
@@ -129,7 +111,7 @@ def render_profile(models, metadata):
                     st.form_submit_button("Back", key="back", disabled=step == 0, width="stretch",
                                           on_click=submit_step, args=(True, names, models, metadata))
                 with next_column:
-                    st.form_submit_button("Get risk estimate" if step == 3 else "Continue",
+                    st.form_submit_button("Get risk estimate" if step == len(STEPS) - 1 else "Continue",
                                           key="continue", type="primary", width="stretch",
                                           on_click=submit_step, args=(False, names, models, metadata))
                 if st.session_state.get("form_error"):
@@ -139,26 +121,23 @@ def render_profile(models, metadata):
 def render_result(models, metadata):
     result = st.session_state["result"]
     name, probability = result["model"], result["probability"]
-    category = "At Risk" if probability >= metadata["threshold"] else "Not At Risk"
+    # Sessions opened before thresholds were saved used the original 0.5 cutoff.
+    threshold = result.get("threshold", 0.5)
+    category = "At Risk" if probability >= threshold else "Not At Risk"
     student = pd.DataFrame([result["values"]], columns=FEATURES)
-    st.html('<div class="eyebrow">Assessment complete</div>')
-    st.header("Your research estimate")
+    st.header("Profile estimate")
     if result.get("student_name"):
-        st.text(f"Student: {result['student_name']}")
+        st.text(f"Profile: {result['student_name']}")
     st.caption(f"Based on your submitted profile · {name.replace('_', ' ').title()}")
     with st.container(border=True, key="result-card"):
         left, right = st.columns(2)
         left.metric("Predicted risk category", category)
-        right.metric("Estimated probability of At Risk", f"{probability:.1%}")
-        st.caption(f"At Risk means a predicted final mathematics grade below 10/20. The category uses a {metadata['threshold']:.0%} threshold.")
-        css = " attention" if category == "At Risk" else ""
-        text = ("The model flags this profile for a support conversation. Discuss the student's situation with an educator before taking action."
-                if category == "At Risk" else
-                "The model does not flag this profile at its threshold. This does not rule out academic difficulty or a need for support.")
-        st.html(f'<div class="result-strip{css}">{text}</div>')
-        st.caption("This percentage is an uncalibrated model estimate, not a verified individual likelihood. The model has no prospective or external validation.")
-    if result["unsupported"]:
-        st.warning("Outside the model's training range: " + ", ".join(result["unsupported"]) + ". This estimate may be less reliable.")
+        right.metric("Model score", f"{probability:.1%}")
+        st.caption(f"The model flags scores at or above {threshold:.0%}. Its target is a final mathematics grade below 10/20.")
+        st.caption("This model score is uncalibrated. Its accuracy for individual students in other schools is unknown.")
+    unsupported = [LABELS[key] for key in result.get("unsupported_features", [])]
+    if unsupported:
+        st.warning("Outside the model's training range: " + ", ".join(unsupported) + ". This estimate may be less reliable.")
     left, right = st.columns(2)
     left.button("Edit student profile", on_click=edit_profile, width="stretch", type="primary", key="edit_profile")
     right.button("Start a new assessment", on_click=initialize_profile, width="stretch", key="new_profile")
@@ -197,23 +176,30 @@ def render_result(models, metadata):
         st.dataframe(review_table(result["values"], result.get("student_name")), hide_index=True, width="stretch")
 
 
-def research_details(metadata):
+def research_details(metadata, root):
     with st.expander("Research details & model performance"):
         st.markdown("**Scope and limitations**")
         st.write("This is a retrospective, grade-free prototype based on 395 students from two Portuguese schools. "
                  "Feature timestamps are unavailable; total absences and other fields may span the year. "
                  "Excluding grades alone does not establish early-warning validity. Sensitive attributes and subgroup fairness require assessment before any use in decisions.")
-        summary_path = ROOT / "results" / "metrics_summary.csv"
-        if summary_path.exists():
-            summary = pd.read_csv(summary_path)
-            summary["model"] = summary.model.replace({"logistic_regression": "Logistic Regression", "decision_tree": "Decision Tree",
-                "dummy_majority": "Majority-class baseline", "dummy_always_at_risk": "Always At Risk baseline"})
-            summary = summary[["model", "precision", "recall", "f1", "f2", "roc_auc", "accuracy"]]
+        try:
+            scores = read_metrics(root, metadata)
+            rows = []
+            labels = {"logistic_regression": "Logistic regression", "decision_tree": "Decision tree",
+                      "dummy_majority": "Majority class", "dummy_always_at_risk": "Always At Risk"}
+            for key, label in labels.items():
+                metrics = scores[key]
+                (_, fp), (fn, tp) = metrics["confusion_matrix"]
+                rows.append({"model": label, "Flagged": tp + fp, "Failures found": tp, "Missed": fn,
+                             **{m: metrics[m] for m in ("precision", "recall", "f1", "f2", "roc_auc", "accuracy")}})
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning("Held-out evaluation is unavailable for this run.")
+        else:
+            summary = pd.DataFrame(rows)
             st.dataframe(summary, hide_index=True, width="stretch", column_config={
                 "model": "Model", **{key: st.column_config.NumberColumn(label, format="%.3f") for key, label in
                 [("precision", "At Risk precision"), ("recall", "At Risk recall"), ("f1", "At Risk F1"), ("f2", "At Risk F2"), ("roc_auc", "ROC-AUC"), ("accuracy", "Accuracy")]}})
-            st.caption("Held-out test results. Both classifiers detected 18 of 26 At Risk students and missed eight. "
-                       "The always-At-Risk baseline has higher F2 by flagging everyone. See the research report for the full comparison.")
+            st.caption("Flagged counts every positive prediction. Failures found and missed use the observed final grades.")
         st.caption(f"{metadata['split']['train_size']} training / {metadata['split']['test_size']} test students. "
                    "Five-fold stratified training-only cross-validation. Default model selected by F2 to emphasize recall. "
                    f"Run: {metadata['run_id']}.")
@@ -223,12 +209,9 @@ def research_details(metadata):
 
 
 header()
-metadata_path = ROOT / "models" / "metadata.json"
-if not metadata_path.exists():
-    st.error("The trained models are not available. See the README to restore them or run the training pipeline using the project virtual environment.")
-    st.stop()
+artifact_root = Path(os.environ.get("STUDENTLENS_RUN", ROOT)).resolve()
 try:
-    models, metadata = load_artifacts(artifact_signature())
+    models, metadata = load_artifacts(artifact_root, artifact_signature(artifact_root))
 except Exception as error:
     st.error(f"Could not load the trained models: {error}")
     st.stop()
@@ -245,5 +228,4 @@ if st.session_state["page"] == "result":
     render_result(models, metadata)
 else:
     render_profile(models, metadata)
-research_details(metadata)
-st.html('<footer class="footer">StudentLens · UCI mathematics research<br>Support conversations, informed by context. Research prototype — never the sole basis for academic decisions.</footer>')
+research_details(metadata, artifact_root)

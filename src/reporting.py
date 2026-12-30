@@ -1,4 +1,3 @@
-from pathlib import Path
 import pandas as pd
 
 
@@ -171,15 +170,17 @@ function. That reference profile is a mathematical average, not an actual studen
 
 ## Reproducibility and deliverables
 
-Run `python -m src.run_pipeline` from the project root after installing `requirements.txt`.
-Run `python -m src.verify` to recompute stored test metrics from saved models and audit feature
-exclusion, split/fold isolation, numeric preprocessing statistics and artifact hashes.
-Run `python -m pytest -q` for leakage and Streamlit integration checks. `requirements-lock.txt`
-records the exact executed environment; Python version: {metadata['environment']['python']}.
-`models/` contains both full joblib pipelines, individual metadata, and shared metadata.
-`results/` contains CV searches, held-out row-level predictions, metrics, audits, tree rules,
-coefficient/importance tables, this report, and PNG/SVG figures. `notebooks/` contains an
-optional exploration notebook that reads the executed artifacts; it is not required for training.
+Install `requirements.txt` and run `python -m src.run_pipeline` from the project root.
+Use the printed directory as RUN_PATH in `python -m src.verify --artifact-root RUN_PATH`.
+This checks held-out metrics, feature exclusion, split and fold isolation, preprocessing
+statistics and artifact hashes. Run `python -m pytest -q` for the project integration tests.
+
+The run's `models/` directory contains both fitted pipelines, metadata and the training
+source. Its `results/` directory contains CV searches, held-out predictions, metrics,
+the verification report, tree rules, coefficient and importance tables, and figures.
+See `results/environment-freeze.txt` for the installed packages. Python {metadata['environment']['python']}
+executed this run. Set `STUDENTLENS_RUN` to the full run path before launching the
+app or the exploration notebook from the original project.
 
 Dataset citation: Cortez, P. (2008). *Student Performance* [Dataset]. UCI Machine Learning
 Repository. [DOI: 10.24432/C5TG7T](https://doi.org/10.24432/C5TG7T).
@@ -233,8 +234,10 @@ may include late-year information. Grade exclusion alone cannot validate early a
 This is a retrospective research prototype, never the sole basis for academic decisions.
 
 **Reproduce:** Install `requirements.txt` (or exact `requirements-lock.txt`), then run
-`python -m src.run_pipeline`, `python -m src.verify`, and `python -m pytest -q`.
-Start the application with `python -m streamlit run app.py`. Dataset/model/source hashes,
+`python -m src.run_pipeline`. Replace RUN_PATH with the verified directory printed at completion.
+Run `python -m src.verify --artifact-root RUN_PATH` and `python -m pytest -q`.
+Set `STUDENTLENS_RUN` to the full run path before launching `python -m streamlit run app.py`.
+Dataset, model and source hashes,
 split/fold row IDs, complete CV results, predictions, plots and metadata are saved.
 
 Dataset: Cortez, P. (2008). *Student Performance*, UCI,

@@ -84,6 +84,16 @@ def test_missing_model_file(artifact_copy):
         load_artifacts(artifact_copy)
 
 
+@pytest.mark.parametrize("threshold", [True, None, "0.5", -0.1, 1.1])
+def test_bad_threshold_rejected_before_loading(artifact_copy, threshold):
+    path = artifact_copy / "models/metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    metadata["threshold"] = threshold
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    with pytest.raises(ValueError, match="threshold"):
+        load_artifacts(artifact_copy)
+
+
 def test_original_nested_archive_preserves_dataset_bytes():
     members = dataset_members((ROOT / "student+performance.zip").read_bytes())
     assert set(members) == set(FILES)

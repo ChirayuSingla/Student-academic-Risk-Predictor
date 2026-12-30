@@ -4,7 +4,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from .config import CATEGORIES, CODE_LABELS, FEATURE_LABELS, RANGES
+from .config import CATEGORIES, CODE_LABELS, FEATURE_LABELS, FEATURES, RANGES
 
 STEPS = [
     ("Student", "Student & school", "Start with the student's background and school.",
@@ -64,74 +64,35 @@ def school_code(value):
 
 def styles():
     st.html("""<style>
-    :root { --ink:#172b4d; --muted:#52657d; --blue:#2458d3; --line:#dce4ef; }
-    .stApp { background:#f5f7fb; color:var(--ink); }
-    [data-testid="stHeader"] { background:transparent; }
-    .stMainBlockContainer { max-width:1120px; padding:2.6rem 2.1rem 2rem; }
-    h1 { font-size:2.45rem !important; line-height:1.16 !important; letter-spacing:-.055rem; padding-top:.15rem !important; }
-    h2 { font-size:1.55rem !important; letter-spacing:-.025rem; }
-    h3 { font-size:1.08rem !important; }
-    p, label, [data-testid="stCaptionContainer"] { line-height:1.55; }
-    [data-testid="stCaptionContainer"] { color:var(--muted); }
-    [data-testid="stCaptionContainer"] p { color:var(--muted) !important; }
-    input::placeholder { color:var(--muted) !important; opacity:1; }
-    [data-testid="stForm"] h2 { font-size:1.15rem !important; }
-    [data-testid="stWidgetLabel"] p { font-size:.9rem; font-weight:550; }
-    [data-testid="stForm"] { background:#fff; border:1px solid var(--line); border-radius:16px; padding:1.5rem; }
-    [data-testid="stForm"] [data-testid="stHorizontalBlock"] { gap:1.15rem; }
-    [data-baseweb="select"] > div, [data-testid="stNumberInputContainer"] { border-radius:9px; min-height:44px; }
-    button { min-height:44px; border-radius:9px !important; }
-    button:focus-visible, input:focus-visible, [role="combobox"]:focus-visible { outline:3px solid #2458d3 !important; outline-offset:3px; }
-    [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"], button[kind="primary"] { background:var(--blue); border-color:var(--blue); }
-    [data-testid="stExpander"] { background:#fff; border-radius:12px; }
-    [data-testid="stMetricLabel"] { color:var(--muted); }
-    [data-testid="stMetricValue"] { font-size:2.1rem; font-weight:650; }
-    .brand { display:flex; align-items:center; gap:10px; margin-bottom:.65rem; font-size:.93rem; font-weight:700; letter-spacing:-.02rem; }
-    .brand-mark { display:flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:10px; background:#2458d3; color:white; font-size:.79rem; letter-spacing:.01rem; }
-    .brand-label { margin-left:auto; font-size:.7rem; letter-spacing:.075rem; text-transform:uppercase; color:var(--muted); font-weight:600; }
-    .eyebrow { color:var(--blue); font-size:.72rem; font-weight:700; letter-spacing:.1rem; text-transform:uppercase; margin-bottom:.35rem; }
-    .hero-description { color:var(--muted); font-size:1rem; max-width:660px; margin:.25rem 0 .45rem; }
-    .research-note { display:flex; gap:11px; padding:.8rem 1rem; border:1px solid #cfdcf3; border-radius:10px; background:#edf3ff; font-size:.85rem; line-height:1.5; margin:.2rem 0 .4rem; }
-    .research-note strong { white-space:nowrap; }
-    .step-list { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); list-style:none; margin:0 0 .65rem; padding:0; gap:.5rem; }
-    .step-list li { display:flex; align-items:center; gap:9px; color:#52657d; font-size:.83rem; padding:.65rem .6rem; border-radius:9px; border:1px solid transparent; }
-    .step-list .active { color:#1745ad; background:#e8efff; border-color:#d0ddfb; font-weight:650; }
-    .step-list .done { color:#276658; }
-    .step-number { width:25px; height:25px; border-radius:50%; background:#e3e8f0; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:.76rem; font-weight:700; }
-    .active .step-number { background:#2458d3; color:#fff; }
-    .done .step-number { background:#dbede7; }
-    .context-card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:1.5rem; }
-    .context-card h3 { margin:.3rem 0 .6rem; font-size:1rem; }
-    .context-card p { font-size:.87rem; color:var(--muted); margin-bottom:.9rem; }
-    .context-line { border-top:1px solid #e8edf4; padding-top:.95rem; margin-top:.95rem; }
-    .small-tag { display:inline-block; border-radius:6px; padding:4px 8px; background:#edf2fa; color:#426183; font-size:.72rem; font-weight:600; }
-    .result-strip { border-radius:12px; padding:1rem 1.15rem; background:#edf3ff; border:1px solid #cfdcf3; margin-bottom:1rem; font-size:.94rem; line-height:1.55; }
-    .result-strip.attention { background:#fff5e8; border-color:#ecd8b6; color:#704511; }
-    .footer { padding:1.1rem 0; border-top:1px solid var(--line); margin-top:1.5rem; font-size:.78rem; color:#52657d; line-height:1.6; }
-    @media(max-width:900px) {
-      .st-key-assessment-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
-      .st-key-assessment-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { width:100% !important; flex:1 1 100% !important; min-width:100% !important; }
-    }
-    @media(max-width:600px) {
-      .stMainBlockContainer { padding:1.65rem 1rem; }
-      h1 { font-size:1.95rem !important; }
-      [data-testid="stForm"] { padding:1rem; }
-      .step-list { gap:.2rem; }
-      .step-list li { flex-direction:column; gap:5px; padding:.6rem .15rem; font-size:.71rem; }
-      .research-note { display:block; }
-      .research-note strong { display:block; margin-bottom:.25rem; }
-      .brand-label { font-size:.62rem; }
-      .context-card { padding:1.1rem; }
+    .stMainBlockContainer { max-width:1060px; padding:3.5rem 2rem 2rem; }
+    h1, h2, .context-card h3 { font-family:Georgia,serif; font-weight:500; }
+    h1 { line-height:1.1; letter-spacing:-.04em; }
+    .masthead { border-bottom:2px solid #294c42; padding-bottom:.4rem;
+                color:#315648; font-weight:650; font-size:.9rem; }
+    [data-testid="stForm"] { background:#fffefb; border:1px solid #c9c8bb; border-radius:6px; }
+    [data-testid="stForm"] button { min-height:44px; }
+    .step-list { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.5rem;
+                 list-style:none; padding:0; margin:.4rem 0 1rem; }
+    .step-list li { display:flex; gap:.45rem; align-items:center; padding:.55rem 0;
+                    border-top:2px solid #cbc9bd; color:#53594f; font-size:.88rem; }
+    .step-list .active { border-color:#275b49; color:#244c3e; font-weight:700; }
+    .step-list .done { border-color:#839786; }
+    .step-number { font-variant-numeric:tabular-nums; }
+    .context-card { padding:.4rem 0 .8rem 1rem; border-left:2px solid #b4bdac; }
+    .context-card h3 { font-size:1.2rem; margin:0 0 .55rem; }
+    .context-card p { color:#49544c; font-size:.9rem; line-height:1.5; }
+    @media(max-width:640px) {
+      .stMainBlockContainer { padding:3rem 1rem 1.5rem; }
+      .step-list { gap:.25rem; }
+      .step-list li { font-size:.75rem; gap:.25rem; }
     }
     </style>""")
 
 
 def header():
-    st.html('<div class="brand"><span class="brand-mark" aria-hidden="true">SL</span>StudentLens<span class="brand-label">Academic risk research</span></div>')
-    st.html('<div class="eyebrow">Student performance · Mathematics</div>')
-    st.title("Understand academic risk")
-    st.html('<p class="hero-description">Build a student profile and explore an interpretable estimate from our academic risk research models.</p>')
-    st.html('<div class="research-note"><strong>Research prototype</strong><span>Use alongside an educator’s judgment, never as the sole basis for academic decisions. Probabilities are uncalibrated estimates.</span></div>')
+    st.html('<div class="masthead">StudentLens · UCI mathematics cohort</div>')
+    st.title("Academic risk field notes")
+    st.caption("Explore how two fitted models classify a profile from a retrospective study of 395 students.")
 
 
 def stepper(step):
@@ -171,24 +132,18 @@ def field(name, saved):
 
 
 def review_table(values, student_name=None):
-    rows = [{"Student information": "Student name", "Your entry": student_name}] if student_name else []
+    rows = [{"Student information": "Profile label", "Your entry": student_name}] if student_name else []
     rows.extend({"Student information": LABELS[name], "Your entry": display_value(name, value)}
                 for _, _, _, names in STEPS for name in names if (value := values.get(name)) is not None)
     return pd.DataFrame(rows)
 
 
 def context_card(completed):
-    st.html(f"""<aside class="context-card" aria-label="Assessment guide">
-    <span class="small-tag">4 steps · Student name &amp; profile</span>
-    <h3>A clearer view of the estimate</h3>
-    <p>Complete the profile, then review a risk category, a probability estimate, and the model’s explanation.</p>
-    <div class="context-line"><h3>Use the student's information</h3>
-    <p>Type the student's name, school and numeric details. Choose the other answers using the visible options.</p>
-    <p>Every field starts blank. Back and Continue save your entries within this session.</p>
-    <p><strong>{completed} of 30 fields saved</strong></p></div>
-    <div class="context-line"><h3>Keep the context in mind</h3>
-    <p>This model uses a historical sample from two Portuguese schools. An estimate does not explain what causes academic difficulty.</p>
-    <p>Form entries stay in memory and are not saved as student records.</p></div>
+    st.html(f"""<aside class="context-card" aria-label="Profile guide">
+    <h3>Profile record</h3>
+    <p><strong>{completed} of {len(FEATURES)} inputs saved</strong></p>
+    <p>Continue saves this section. Back keeps your edits. Entries stay in this session.</p>
+    <p>Use a fictional profile. All three mathematics grades are excluded from the inputs.</p>
     </aside>""")
 
 

@@ -2,8 +2,10 @@
 import argparse
 import json
 import platform
+import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 from datetime import datetime, timezone
@@ -23,8 +25,7 @@ from .training import tune_models
 from .utils import sha256, write_json
 
 
-def main(output_root=ROOT):
-    output_root = Path(output_root).resolve()
+def _train(output_root):
     results_dir = output_root / "results"
     figures_dir = results_dir / "figures"
     models_dir = output_root / "models"
@@ -36,6 +37,16 @@ def main(output_root=ROOT):
     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
     if sha256(DATA_PATH) != provenance["files"]["student-mat.csv"]["sha256"]:
         raise ValueError("Dataset hash differs from acquisition provenance.")
+    snapshot = models_dir / "training-source"
+    sources = [*sorted((ROOT / "src").glob("*.py")), ROOT / "app.py",
+               ROOT / "requirements.txt", ROOT / "requirements-lock.txt"]
+    source_hashes = {}
+    for path in sources:
+        relative = path.relative_to(ROOT)
+        copy = snapshot / relative
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, copy)
+        source_hashes[relative.as_posix()] = sha256(copy)
     frame, X, y = load_data()
     X_train, X_test, y_train, y_test = split_data(X, y)
     models, tuning, selected, imbalance, folds = tune_models(X_train, y_train, results_dir)
@@ -66,7 +77,7 @@ def main(output_root=ROOT):
     defaults = {name: str(X_train[name].mode().iloc[0]) for name in CATEGORICAL}
     defaults.update({name: int(X_train[name].median()) for name in NUMERIC})
     metadata = {
-        "project_title": "Early Detection of Student Academic Risk Using Machine Learning",
+        "project_title": "Retrospective Student Academic Risk Classification",
         "run_id": str(uuid.uuid4()), "run_timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "seed": SEED, "target_definition": "1 if G3 < 10 else 0", "positive_class": "At Risk",
         "threshold": THRESHOLD, "input_features": FEATURES, "excluded_features": EXCLUDED,
@@ -84,12 +95,11 @@ def main(output_root=ROOT):
         "environment": {"python": sys.version.split()[0], "platform": platform.platform(),
                         "packages": {name: version(name) for name in ["numpy", "pandas", "scipy", "scikit-learn", "matplotlib", "joblib", "streamlit", "pytest"]}},
         "model_sha256": {name: sha256(models_dir / f"{name}.joblib") for name in models},
-        "source_sha256": {str(path.relative_to(ROOT)).replace('\\', '/'): sha256(path)
-                          for path in sorted((ROOT / "src").glob("*.py")) + [ROOT / "app.py", ROOT / "requirements.txt"]},
         "limitations": ["Feature availability at an early cutoff is not established by UCI, especially total absences.",
                         "Small historical cohort; no external/temporal or fairness validation.",
                         "Uncalibrated model estimates; associations are not causal."],
     }
+    metadata["source_sha256"] = source_hashes
     write_json(models_dir / "metadata.json", metadata)
     for name in models:
         write_json(models_dir / f"{name}_metadata.json", {
@@ -103,13 +113,26 @@ def main(output_root=ROOT):
     (results_dir / "environment-freeze.txt").write_text(lock, encoding="utf-8")
     generate_report(metadata, metrics, results_dir)
     print(pd.read_csv(results_dir / "metrics_summary.csv").to_string(index=False), flush=True)
-    print(f"Complete. App default from training CV: {selected}", flush=True)
     from .verify import verify
-    verify(artifact_root=output_root)
+    verify(artifact_root=output_root, strict_source=True, report_path=results_dir / "verification.json")
+
+
+def main(output_root=None):
+    destination = (Path(output_root) if output_root is not None else
+                   ROOT / ".diagnostics" / "runs" / uuid.uuid4().hex).resolve()
+    if destination.exists():
+        raise FileExistsError(f"Choose a new directory for this run: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    # Stage on the same volume so a reader can only open a completed run.
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".training-") as temporary:
+        staged = Path(temporary) / "run"
+        _train(staged)
+        staged.rename(destination)
+    print(f"Verified run saved to {destination}", flush=True)
+    return destination
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=ROOT,
-                        help="Write models/results to this directory; use a new directory to preserve supplied artifacts.")
+    parser.add_argument("--output-dir", type=Path, help="New destination directory (default: .diagnostics/runs/<id>).")
     main(parser.parse_args().output_dir)

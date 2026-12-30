@@ -5,3 +5,13 @@
 *.png binary
 *.jpg binary
 *.zip binary
+
+# These hashes cover the original bytes, including line endings on Windows.
+/data/** -text
+/models/training-source/** -text
+/publication/reproducibility/project/data/** -text
+/publication/reproducibility/project/models/training-source/** -text
+
+# Existing Windows files use CRLF in the Git index.
+/tests/test_project.py whitespace=cr-at-eol
+/notebooks/*.ipynb whitespace=cr-at-eol

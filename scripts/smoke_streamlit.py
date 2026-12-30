@@ -17,7 +17,7 @@ def main():
         port = listener.getsockname()[1]
     result = {"python": sys.version.split()[0], "executable": sys.executable,
               "port": port, "status": "failed"}
-    log_path = ROOT / "results" / "streamlit-smoke.log"
+    log_path = ROOT / ".diagnostics" / "streamlit-smoke.log"
     log_path.parent.mkdir(exist_ok=True)
     with log_path.open("w", encoding="utf-8") as log:
         process = subprocess.Popen(
@@ -34,9 +34,11 @@ def main():
                     raise RuntimeError(f"Streamlit exited with {process.returncode}; see {log_path}")
                 try:
                     with opener.open(f"http://127.0.0.1:{port}/_stcore/health", timeout=2) as response:
-                        assert response.status == 200 and response.read().strip() == b"ok"
+                        if response.status != 200 or response.read().strip() != b"ok":
+                            raise RuntimeError("Unexpected Streamlit health response.")
                     with opener.open(f"http://127.0.0.1:{port}/", timeout=2) as response:
-                        assert response.status == 200 and b"streamlit" in response.read().lower()
+                        if response.status != 200 or b"streamlit" not in response.read().lower():
+                            raise RuntimeError("Unexpected Streamlit application response.")
                     result.update(status="passed", health_http=200, app_http=200)
                     break
                 except (URLError, TimeoutError):
@@ -52,7 +54,7 @@ def main():
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-    (ROOT / "results" / "streamlit-smoke.json").write_text(
+    log_path.with_suffix(".json").write_text(
         json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
     return 0 if result["status"] == "passed" else 1
