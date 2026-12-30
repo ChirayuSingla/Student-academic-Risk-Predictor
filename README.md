@@ -1,12 +1,16 @@
 # Retrospective Student Academic Risk Classification Using Interpretable Machine Learning
 
-Research manuscript and reproducible Python project by **Chirayu Singla, Yuvraj Singh, and Rajay Vedaraj I S**. Department of Computer Science and Engineering, Vellore Institute of Technology, Vellore, Tamil Nadu, India.
+Can a model identify final mathematics failures without using any grade columns? This study revisits that question using 395 records from the UCI Student Performance dataset. On the 79-student held-out split, logistic regression and the decision tree each found 18 of 26 failures. The models flagged 36 and 40 students respectively. The study uses historical data and does not establish how the models would perform in an early-intervention program.
+
+[Results](#verified-results-and-baseline-comparison) · [Run the Streamlit demo](#reproduce-on-windows-python-31210) · [Reproduce the research](#reproduce-the-publication-analysis) · [Manuscript PDF](publication/Final_IEEE_Access_Manuscript.pdf)
+
+Chirayu Singla, Yuvraj Singh, and Rajay Vedaraj I S, Department of Computer Science and Engineering, Vellore Institute of Technology, Vellore, Tamil Nadu, India.
 
 ## What a flag costs
 
 Both fitted classifiers caught 18 of the 26 failures on the same 79 test rows. Logistic regression flagged 36 profiles and the tree flagged 40. Flagging all 79 caught eight more failures and earned the highest F2. A useful review of this experiment needs both the number of missed students and the number of profiles an educator would have to review.
 
-Start with the [working demo](#research-prototype), [setup and training](#reproduce-on-windows-python-31210) or [engineering audit](docs/ENGINEERING_REVIEW.md).
+The [working demo](#research-prototype) shows the decision path for a fictional profile. The [engineering audit](docs/ENGINEERING_REVIEW.md) explains how a training run reaches the app.
 
 ## Research overview and objectives
 
@@ -100,11 +104,12 @@ The cohort is small and historical, with two schools, only 26 failing test stude
 
 ## Reproduce on Windows Python 3.12.10
 
-From the repository root, create a fresh environment with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1`. The setup script requires an installed Python 3.12 x64; an excluded local runtime is not needed by a fresh clone. Dependencies and the 52-package lock preserve the model environment. Do not copy an existing virtual environment between machines.
+Install 64-bit Python 3.12.10 and run from the repository root. The setup script creates a fresh `.venv` using the 52-package lock.
 
 ### Launch with the supplied models
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
 $python = ".venv/Scripts/python.exe"
 & $python -m pip check
 & $python -m src.doctor
@@ -139,13 +144,24 @@ The pipeline requires a new destination. Omitting `--output-dir` selects a uniqu
 
 Open [01_explore_results.ipynb](notebooks/01_explore_results.ipynb) in an environment with the project dependencies and an IPython kernel. The notebook reads the supplied experiment by default. To explore a replay, set `STUDENTLENS_RUN` to its absolute directory before starting the kernel. The metrics, plots and final audit use the same directory. IPython is optional for the app and training commands.
 
-### Publication experiments
+### Reproduce the publication analysis
 
-To reproduce every publication extension without replacing saved evidence, set `$env:RISK_PUBLICATION_OUTPUT = Join-Path (Get-Location) '.diagnostics/publication-reproduction-20261102'` in PowerShell and run `.venv/Scripts/python.exe publication/source/run_experiments.py`. This executes original tuning, four model families, ten outer folds, retuned ablations, calibration ensembles and 2,000 paired stratified bootstrap samples; allow several minutes. Then run `.venv/Scripts/python.exe publication/source/audit_final.py`. Its fresh-run comparison covers scientific CSV columns and excludes nondeterministic search timings.
+Run these commands in PowerShell from the project root. Each run needs a new directory. The runner refuses to reuse an existing one, including the supplied publication folder.
 
-Saved-output verification alone: `.venv/Scripts/python.exe publication/source/verify_outputs.py` and `.venv/Scripts/python.exe publication/source/audit_final.py`. Read the JSON result: a fresh-rerun check is only present after that rerun completes. Source changes produce an expected historical-snapshot warning; preserve `models/training-source`.
+```powershell
+$python = ".venv/Scripts/python.exe"
+$env:RISK_PUBLICATION_OUTPUT = Join-Path (Get-Location) (".diagnostics/publication-" + [guid]::NewGuid())
+& $python publication/source/run_experiments.py
+& $python publication/source/verify_outputs.py
+& $python publication/source/audit_final.py
+& $python publication/source/make_figures.py
+```
 
-The experiment dependencies are in `publication/reproducibility/requirements-experiments.txt`; the root lock also supports the app and tests. To regenerate the seven figures, run `.venv/Scripts/python.exe publication/source/make_figures.py` only in a disposable clone because it replaces the derived figure exports. To author the final package, use a separate document environment with `python-docx`, `reportlab`, `pypdf`, Pillow and a PDF renderer, run `publication/source/prepare_final.py`, then `publication/source/export_word.ps1 -Files publication/Final_IEEE_Access_Manuscript.docx`. Microsoft Word exports the matching PDF. Authoring is separate from model execution.
+The runner refits the original searches, four model families, ten outer folds, retuned ablations and calibration ensembles. It computes 2,000 paired stratified bootstrap resamples. The audit compares scientific tables, JSON records and fitted model predictions against the archive. Read `experiment_verification.json` in the new directory for per-file results. Seven plots are exported there under `figures/`.
+
+For a read-only check of the supplied results, clear `RISK_PUBLICATION_OUTPUT` with `Remove-Item Env:RISK_PUBLICATION_OUTPUT -ErrorAction SilentlyContinue` and run the two verification scripts. The audit labels this mode `saved results only`. Only select trusted local experiment directories because the auditor deserializes model files.
+
+The experiment dependencies are in `publication/reproducibility/requirements-experiments.txt`; the root lock also supports the app and tests. To author the final package, use a separate document environment with `python-docx`, `reportlab`, `pypdf`, Pillow and a PDF renderer, run `publication/source/prepare_final.py`, then `publication/source/export_word.ps1 -Files publication/Final_IEEE_Access_Manuscript.docx`. Microsoft Word exports the matching PDF. Authoring is separate from model execution.
 
 ## Repository structure and evidence
 
@@ -160,12 +176,12 @@ The experiment dependencies are in `publication/reproducibility/requirements-exp
 
 ## Manuscript, reports and publication status
 
-Prepared for IEEE Access; **not submitted, accepted or published**. [Final manuscript PDF](publication/Final_IEEE_Access_Manuscript.pdf) · [editable DOCX](publication/Final_IEEE_Access_Manuscript.docx) · [Technical audit](publication/Final_Technical_Audit.pdf) · [Reproducibility report](publication/Final_Reproducibility_Report.pdf) · [Submission checklist](publication/IEEE_Access_Submission_Checklist.pdf) · [Results appendix](publication/Experiment_Results_Appendix.pdf) · [Release notes](Repository_Release_Notes.md).
+**Manuscript submitted**, as confirmed by Chirayu Singla on 4 November 2026. Acceptance and publication have not been confirmed. The submission venue, submission date and manuscript identifier are not recorded here; the IEEE Access filenames identify the prepared document format, not a confirmed publication. [Final manuscript PDF](publication/Final_IEEE_Access_Manuscript.pdf) · [editable DOCX](publication/Final_IEEE_Access_Manuscript.docx) · [Technical audit](publication/Final_Technical_Audit.pdf) · [Reproducibility report](publication/Final_Reproducibility_Report.pdf) · [Submission checklist](publication/IEEE_Access_Submission_Checklist.pdf) · [Results appendix](publication/Experiment_Results_Appendix.pdf) · [Release notes](Repository_Release_Notes.md).
 
-Biographies, author declarations, ORCID details, correspondence confirmation and a code-licence decision remain author actions. The proposed v1.0.0 release is prepared locally; publication and Zenodo archival require approval. No project DOI has been assigned. Historical documents remain as provenance; use the `Final_` files for this revision.
+The preparation checklist records biographies, author declarations, ORCID details, correspondence confirmation and a code-licence decision as author actions. Their completion since submission has not been reverified. The proposed v1.0.0 release is prepared locally; publication and Zenodo archival require approval. No project DOI has been assigned. Historical documents remain as provenance; use the `Final_` files for this revision.
 
 ## Citation and authors
 
-Use [CITATION.cff](CITATION.cff) for the repository and cite the dataset separately. Suggested repository citation: Chirayu Singla, Yuvraj Singh, and Rajay Vedaraj I S, “Retrospective Student Academic Risk Classification Using Interpretable Machine Learning,” research software and manuscript preparation, https://github.com/ChirayuSingla/Student-academic-Risk-Predictor, accessed 2 November 2026. The intended release version is v1.0.0, currently unreleased; do not cite an invented journal volume or DOI.
+Use [CITATION.cff](CITATION.cff) for the repository and cite the dataset separately. Suggested repository citation: Chirayu Singla, Yuvraj Singh, and Rajay Vedaraj I S, “Retrospective Student Academic Risk Classification Using Interpretable Machine Learning,” research software and submitted manuscript, https://github.com/ChirayuSingla/Student-academic-Risk-Predictor, accessed 4 November 2026. The intended release version is v1.0.0, currently unreleased; do not cite an invented journal volume or DOI.
 
 Correspondence in the supplied manuscript: Rajay Vedaraj I S, rajay@vit.ac.in (author confirmation required). No author biography or institutional approval is inferred from affiliation.
