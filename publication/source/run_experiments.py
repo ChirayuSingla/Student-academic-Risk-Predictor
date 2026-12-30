@@ -1,9 +1,10 @@
-"""Reproduce original experiment and execute exploratory publication extensions.
-Run from the project root: .venv/Scripts/python.exe publication/source/run_experiments.py
-Never writes the original models/results. No test-based model/threshold selection.
+"""Refit the exploratory publication extensions in a new RISK_PUBLICATION_OUTPUT directory.
+
+Run from the project root using the commands in README.md.
+All selection uses the original training partition.
 """
 from pathlib import Path
-import sys, json, platform, hashlib, shutil, time, os
+import sys, json, platform, hashlib, time
 from importlib.metadata import version
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -15,19 +16,21 @@ from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, RepeatedStratifiedKFold
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
-from sklearn.calibration import CalibratedClassifierCV, calibration_curve
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.inspection import permutation_importance
-from sklearn.metrics import confusion_matrix
-from src.config import FEATURES, NUMERIC, CATEGORICAL
+from publication.source.run_paths import run_directory
+from src.config import FEATURES
 from src.data import load_data, split_data
 from src.training import model_specs, SCORING, refit_index, tune_models
 from src.evaluation import evaluate_predictions, positive_probability, wilson_interval
 from src.preprocessing import make_preprocessor
 
-OUT = Path(os.environ.get('RISK_PUBLICATION_OUTPUT', ROOT/'publication')).resolve()
-OUT.mkdir(parents=True, exist_ok=True)
+if not __debug__:
+    raise RuntimeError("Run training with Python assertions enabled to check split isolation.")
+OUT = run_directory(create=True)
+print('Publication run:', OUT, flush=True)
 RES = OUT/'results'
-RES.mkdir(exist_ok=True)
+RES.mkdir()
 def js(path, value):
     path.write_text(json.dumps(value, indent=2, default=lambda x: x.item() if hasattr(x,'item') else str(x)), encoding='utf-8')
 def flat(y,p,t=.5):

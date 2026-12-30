@@ -3,7 +3,13 @@ import json,sys
 import numpy as np,pandas as pd
 B=Path(__file__).resolve().parents[1];sys.path.insert(0,str(B.parent))
 from src.evaluation import evaluate_predictions
-R=B/'results';checks={}
+from publication.source.run_paths import run_directory
+
+if not __debug__:
+    raise RuntimeError("Run publication verification without -O.")
+run = run_directory()
+R = run / 'results'
+checks = {}
 sp=json.loads((R/'frozen_split.json').read_text());train=set(sp['train_row_ids']);test=set(sp['test_row_ids'])
 assert len(train)==316 and len(test)==79 and not train&test
 folds=json.loads((R/'nested_folds.json').read_text())
@@ -40,5 +46,6 @@ ci=pd.read_csv(R/'bootstrap_intervals.csv');assert len(ci)==32 and np.isfinite(c
 checks['bootstrap_table_complete_and_finite']=True
 assert json.loads((R/'reproduction_checks.json').read_text())['passed']
 checks['original_reproduction']=True
-(R/'output_verification.json').write_text(json.dumps({'status':'passed','checks':checks},indent=2))
+if run != B:
+    (R/'output_verification.json').write_text(json.dumps({'status':'passed','checks':checks},indent=2))
 print('Verified',len(checks),'scientific output groups')

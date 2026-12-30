@@ -146,6 +146,8 @@ Open [01_explore_results.ipynb](notebooks/01_explore_results.ipynb) in an enviro
 
 ### Reproduce the publication analysis
 
+The [full replay](docs/PUBLICATION_REPLAY.md) matched all 16 scientific CSVs and all 12 models' probabilities on 395 records. The [comparison report](docs/publication-replay.json) lists each file, the excluded timing fields and the checks behind those results.
+
 Run these commands in PowerShell from the project root. Each run needs a new directory. The runner refuses to reuse an existing one, including the supplied publication folder.
 
 ```powershell

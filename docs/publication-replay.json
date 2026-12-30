@@ -1,0 +1,154 @@
+{
+  "status": "passed",
+  "mode": "fresh comparison",
+  "checks": {
+    "16_heldout_variants_metrics_confusions_and_12_saved_models": true,
+    "four_baselines_from_original_rows": true,
+    "140_nested_fold_records_including_baselines_and_sample_SD": true,
+    "24_subgroups_denominators_confusions_and_Wilson_intervals": true,
+    "calibration_bin_counts_probabilities_and_outcomes": true,
+    "36_thresholds_confusions_workloads_and_scores": true,
+    "sigmoid_ensembles_three_members_and_two_positive_flags": true,
+    "14_table_source_copies_identical": true,
+    "seven_manuscript_tables_reconstructed": true,
+    "independent_rerun_matches_saved_scientific_outputs": true
+  },
+  "fresh_rerun_comparison": {
+    "files_compared": 38,
+    "byte_differences": [
+      "decision_tree__sigmoid.joblib",
+      "environment.json",
+      "gradient_boosting_search.csv",
+      "logistic_regression__sigmoid.joblib",
+      "random_forest_search.csv",
+      "reproduction/decision_tree_cv_results.csv",
+      "reproduction/logistic_regression_cv_results.csv"
+    ],
+    "csv": {
+      "bootstrap_intervals.csv": {
+        "rows": 32,
+        "status": "exact"
+      },
+      "calibration_bins.csv": {
+        "rows": 16,
+        "status": "exact"
+      },
+      "coefficient_stability.csv": {
+        "rows": 390,
+        "status": "exact"
+      },
+      "gradient_boosting_search.csv": {
+        "rows": 4,
+        "status": "exact"
+      },
+      "heldout_metrics.csv": {
+        "rows": 16,
+        "status": "exact"
+      },
+      "heldout_predictions.csv": {
+        "rows": 79,
+        "status": "exact"
+      },
+      "nested_fold_metrics.csv": {
+        "rows": 140,
+        "status": "exact"
+      },
+      "nested_predictions.csv": {
+        "rows": 6320,
+        "status": "exact"
+      },
+      "nested_summary.csv": {
+        "rows": 14,
+        "status": "exact"
+      },
+      "paired_differences.csv": {
+        "rows": 4,
+        "status": "exact"
+      },
+      "permutation_stability.csv": {
+        "rows": 600,
+        "status": "exact"
+      },
+      "random_forest_search.csv": {
+        "rows": 4,
+        "status": "exact"
+      },
+      "reproduction/decision_tree_cv_results.csv": {
+        "rows": 60,
+        "status": "exact"
+      },
+      "reproduction/logistic_regression_cv_results.csv": {
+        "rows": 16,
+        "status": "exact"
+      },
+      "subgroups.csv": {
+        "rows": 24,
+        "status": "exact"
+      },
+      "threshold_sensitivity.csv": {
+        "rows": 36,
+        "status": "exact"
+      }
+    },
+    "json": [
+      "data_checks.json",
+      "feature_subsets.json",
+      "frozen_split.json",
+      "mcnemar.json",
+      "nested_folds.json",
+      "output_verification.json",
+      "protocol.json",
+      "reproduction_checks.json",
+      "tuning.json"
+    ],
+    "model_max_abs_probability_difference": {
+      "decision_tree.joblib": 0.0,
+      "decision_tree__no_absences.joblib": 0.0,
+      "decision_tree__no_failures.joblib": 0.0,
+      "decision_tree__reduced_sensitive.joblib": 0.0,
+      "decision_tree__sigmoid.joblib": 0.0,
+      "gradient_boosting.joblib": 0.0,
+      "logistic_regression.joblib": 0.0,
+      "logistic_regression__no_absences.joblib": 0.0,
+      "logistic_regression__no_failures.joblib": 0.0,
+      "logistic_regression__reduced_sensitive.joblib": 0.0,
+      "logistic_regression__sigmoid.joblib": 0.0,
+      "random_forest.joblib": 0.0
+    },
+    "scored_rows_per_model": 395,
+    "packages": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "scipy": "1.16.2",
+      "scikit-learn": "1.7.2",
+      "matplotlib": "3.10.7",
+      "joblib": "1.5.2"
+    },
+    "elapsed_seconds": {
+      "saved": 992.0400466918945,
+      "replay": 803.9137217998505
+    },
+    "runtime": {
+      "python": [
+        "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+        "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]"
+      ],
+      "platform": [
+        "Windows-11-10.0.26200-SP0",
+        "Windows-11-10.0.26300-SP0"
+      ]
+    },
+    "excluded_search_columns": [
+      "mean_fit_time",
+      "mean_score_time",
+      "std_fit_time",
+      "std_score_time"
+    ]
+  },
+  "limitations": [
+    "Previously inspected holdout; extensions exploratory",
+    "No independent institution",
+    "No feature timestamps",
+    "No causal or educational effectiveness inference"
+  ]
+}

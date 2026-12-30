@@ -1,10 +1,15 @@
-from pathlib import Path
+from run_paths import PUBLICATION, run_directory
 import numpy as np,pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.metrics import roc_curve,precision_recall_curve,ConfusionMatrixDisplay,confusion_matrix
-B=Path(__file__).resolve().parents[1];R=B/'results';F=B/'figures';F.mkdir(exist_ok=True)
+B = run_directory()
+if B == PUBLICATION:
+    raise ValueError("Set RISK_PUBLICATION_OUTPUT to a completed replay before generating figures.")
+R = B / 'results'
+F = B / 'figures'
+F.mkdir()
 plt.rcParams.update({'font.family':'DejaVu Sans','font.size':8,'axes.spines.top':False,'axes.spines.right':False,'svg.fonttype':'none'})
 names={'logistic_regression':'LR','decision_tree':'DT','random_forest':'RF','gradient_boosting':'GB','always_at_risk':'Always risk','majority':'Majority','prevalence':'Prevalence','prior_failure':'Prior failure'}
 colors=['#176b91','#c64b45','#258c70','#9663b6']
